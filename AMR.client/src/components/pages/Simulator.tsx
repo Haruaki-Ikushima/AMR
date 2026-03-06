@@ -165,6 +165,7 @@ export const Simulator = () => {
   const [isRunning, setIsRunning] = useState(false);
   const [placementMode, setPlacementMode] = useState<PlacementMode>(null);
   const [hoverCell, setHoverCell] = useState<Point | null>(null);
+  const [tickInterval, setTickInterval] = useState(100); // ms
 
   // ── 状態ポーリング（100ms）──────────────────────────────────────────────
   const fetchState = useCallback(async () => {
@@ -290,8 +291,8 @@ export const Simulator = () => {
       } catch {
         stopRun();
       }
-    }, 100);
-  }, [stopRun]);
+    }, tickInterval);
+  }, [stopRun, tickInterval]);
 
   // ── 状態ラベル ────────────────────────────────────────────────────────
   const phaseLabel = simState?.phase === 'to_shelf' ? '棚へ移動中' : 'ゴールへ移動中';
@@ -369,6 +370,18 @@ export const Simulator = () => {
               <Button onClick={stopRun} variant="destructive" size="sm" disabled={!isRunning}>
                 Stop
               </Button>
+            </div>
+            {/* 速度スライダー */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between mb-1 text-sm">
+                <span className="text-muted-foreground">Run速度</span>
+                <span className="font-mono text-xs">{tickInterval >= 1000 ? `${(tickInterval / 1000).toFixed(1)}s / tick` : `${tickInterval}ms / tick`}</span>
+              </div>
+              <input type="range" min={50} max={2000} step={50} value={tickInterval} onChange={(e) => setTickInterval(Number(e.target.value))} disabled={isRunning} className="w-full accent-primary" />
+              <div className="flex justify-between text-xs text-muted-foreground mt-0.5">
+                <span>高速 (50ms)</span>
+                <span>低速 (2s)</span>
+              </div>
             </div>
           </div>
 
