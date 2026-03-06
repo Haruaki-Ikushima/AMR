@@ -33,6 +33,7 @@ interface SimState {
   phase: string;
   running: boolean;
   task_done: boolean;
+  can_step_back: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -183,6 +184,15 @@ export const Simulator = () => {
     }
   };
 
+  const handleStepBack = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/stepback`, { method: 'POST' });
+      if (res.ok) setSimState(await res.json());
+    } catch {
+      /* サーバー未起動 */
+    }
+  };
+
   const handleRun = useCallback(() => {
     if (intervalRef.current) return;
     setIsRunning(true);
@@ -205,6 +215,7 @@ export const Simulator = () => {
   const taskLabel = simState?.task_done ? '✅ 完了' : simState?.running ? '🚀 実行中' : '⏸ 停止中';
 
   const canStep = !isRunning && (simState?.running ?? false);
+  const canStepBack = !isRunning && (simState?.can_step_back ?? false);
 
   return (
     <div className="container mx-auto py-8 px-4">
@@ -233,6 +244,9 @@ export const Simulator = () => {
               </Button>
               <Button onClick={handleStep} variant="outline" size="sm" disabled={!canStep}>
                 Step
+              </Button>
+              <Button onClick={handleStepBack} variant="outline" size="sm" disabled={!canStepBack}>
+                ↩ Back
               </Button>
               <Button onClick={handleRun} size="sm" className="bg-green-600 hover:bg-green-700 text-white" disabled={isRunning || !(simState?.running ?? false)}>
                 Run

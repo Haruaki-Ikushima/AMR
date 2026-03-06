@@ -118,6 +118,32 @@ class Simulator:
         self.phase: str = "to_shelf"   # "to_shelf" | "to_goal"
         self.running: bool = False
         self.task_done: bool = False
+        self.history: List[dict] = []
+
+    # ------------------------------------------------------------------
+    def _snapshot(self) -> dict:
+        return {
+            "tick": self.tick,
+            "robot_x": self.robot.x,
+            "robot_y": self.robot.y,
+            "robot_state": self.robot.state,
+            "robot_path": list(self.robot.path),
+            "robot_path_index": self.robot.path_index,
+            "phase": self.phase,
+            "running": self.running,
+            "task_done": self.task_done,
+        }
+
+    def _restore(self, snap: dict) -> None:
+        self.tick = snap["tick"]
+        self.robot.x = snap["robot_x"]
+        self.robot.y = snap["robot_y"]
+        self.robot.state = snap["robot_state"]
+        self.robot.path = list(snap["robot_path"])
+        self.robot.path_index = snap["robot_path_index"]
+        self.phase = snap["phase"]
+        self.running = snap["running"]
+        self.task_done = snap["task_done"]
 
     # ------------------------------------------------------------------
     def _set_path_to(self, destination: Tuple[int, int]) -> None:
@@ -134,6 +160,7 @@ class Simulator:
         self.phase = "to_shelf"
         self.running = True
         self.task_done = False
+        self.history = []
         self._set_path_to(self.shelf)
         return self.get_state()
 
@@ -142,6 +169,7 @@ class Simulator:
         if not self.running or self.task_done:
             return self.get_state()
 
+        self.history.append(self._snapshot())
         self.tick += 1
 
         if self.robot.state == RobotState.MOVING:
@@ -169,6 +197,14 @@ class Simulator:
         return self.get_state()
 
     # ------------------------------------------------------------------
+    def step_back(self) -> dict:
+        if not self.history:
+            return self.get_state()
+        snap = self.history.pop()
+        self._restore(snap)
+        return self.get_state()
+
+    # ------------------------------------------------------------------
     def get_state(self) -> dict:
         return {
             "tick": self.tick,
@@ -185,6 +221,7 @@ class Simulator:
             "phase": self.phase,
             "running": self.running,
             "task_done": self.task_done,
+            "can_step_back": len(self.history) > 0,
         }
 
 
@@ -235,6 +272,9 @@ class SimHandler(BaseHTTPRequestHandler):
         elif self.path == "/step":
             with _lock:
                 self._send_json(_simulator.step())
+        elif self.path == "/stepback":
+            with _lock:
+                self._send_json(_simulator.step_back())
         else:
             self._send_json({"error": "Not Found"}, 404)
 
