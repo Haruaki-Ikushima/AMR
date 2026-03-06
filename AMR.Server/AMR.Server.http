@@ -1,0 +1,6 @@
+@AMR.Server_HostAddress = http://localhost:5012
+
+GET {{AMR.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

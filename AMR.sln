@@ -1,0 +1,33 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36811.4 d17.14
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{54A90642-561A-4BB1-A94E-469ADEE60C69}") = "AMR.client", "AMR.client\AMR.client.esproj", "{FCFD9F09-81B6-7D11-A40E-CA7270667631}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AMR.Server", "AMR.Server\AMR.Server.csproj", "{A681F5B5-F051-4C19-A29A-3F12A7461BB0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FCFD9F09-81B6-7D11-A40E-CA7270667631}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FCFD9F09-81B6-7D11-A40E-CA7270667631}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FCFD9F09-81B6-7D11-A40E-CA7270667631}.Debug|Any CPU.Deploy.0 = Debug|Any CPU
+		{FCFD9F09-81B6-7D11-A40E-CA7270667631}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FCFD9F09-81B6-7D11-A40E-CA7270667631}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FCFD9F09-81B6-7D11-A40E-CA7270667631}.Release|Any CPU.Deploy.0 = Release|Any CPU
+		{A681F5B5-F051-4C19-A29A-3F12A7461BB0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A681F5B5-F051-4C19-A29A-3F12A7461BB0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A681F5B5-F051-4C19-A29A-3F12A7461BB0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A681F5B5-F051-4C19-A29A-3F12A7461BB0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {797F9290-1595-4722-B7FA-8D24EA2BC0E0}
+	EndGlobalSection
+EndGlobal
