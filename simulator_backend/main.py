@@ -110,9 +110,11 @@ def a_star(
 # ---------------------------------------------------------------------------
 class Simulator:
     def __init__(self):
+        self.base_grid: List[List[int]] = [row[:] for row in DEFAULT_MAP]  # ユーザー編集済みグリッド
         self.grid: List[List[int]] = [row[:] for row in DEFAULT_MAP]
         self.shelf: Tuple[int, int] = SHELF_POS
         self.goal: Tuple[int, int] = GOAL_POS
+        self.start_pos: Tuple[int, int] = START_POS
         self.robot: Robot = Robot(*START_POS)
         self.tick: int = 0
         self.phase: str = "to_shelf"   # "to_shelf" | "to_goal"
@@ -153,9 +155,26 @@ class Simulator:
         self.robot.state = RobotState.MOVING if len(path) > 1 else RobotState.IDLE
 
     # ------------------------------------------------------------------
+    def configure(self, data: dict) -> dict:
+        """スタート・ゴール・棚位置、壁トグルを更新する"""
+        def clamp(v: int) -> int:
+            return max(0, min(GRID_SIZE - 1, v))
+        if "start_x" in data and "start_y" in data:
+            self.start_pos = (clamp(int(data["start_x"])), clamp(int(data["start_y"])))
+        if "goal_x" in data and "goal_y" in data:
+            self.goal = (clamp(int(data["goal_x"])), clamp(int(data["goal_y"])))
+        if "shelf_x" in data and "shelf_y" in data:
+            self.shelf = (clamp(int(data["shelf_x"])), clamp(int(data["shelf_y"])))
+        if "wall_x" in data and "wall_y" in data:
+            wx, wy = clamp(int(data["wall_x"])), clamp(int(data["wall_y"]))
+            self.base_grid[wy][wx] = 1 - self.base_grid[wy][wx]
+            self.grid[wy][wx] = self.base_grid[wy][wx]
+        return self.get_state()
+
+    # ------------------------------------------------------------------
     def start(self) -> dict:
-        self.grid = [row[:] for row in DEFAULT_MAP]
-        self.robot = Robot(*START_POS)
+        self.grid = [row[:] for row in self.base_grid]  # ユーザー編集済みグリッドを使用
+        self.robot = Robot(*self.start_pos)
         self.tick = 0
         self.phase = "to_shelf"
         self.running = True
@@ -218,6 +237,7 @@ class Simulator:
             "grid": self.grid,
             "shelf": {"x": self.shelf[0], "y": self.shelf[1]},
             "goal": {"x": self.goal[0], "y": self.goal[1]},
+            "start": {"x": self.start_pos[0], "y": self.start_pos[1]},
             "phase": self.phase,
             "running": self.running,
             "task_done": self.task_done,
@@ -265,6 +285,10 @@ class SimHandler(BaseHTTPRequestHandler):
         else:
             self._send_json({"error": "Not Found"}, 404)
 
+    def _read_body(self) -> dict:
+        length = int(self.headers.get("Content-Length", 0))
+        return json.loads(self.rfile.read(length)) if length > 0 else {}
+
     def do_POST(self) -> None:  # noqa: N802
         if self.path == "/start":
             with _lock:
@@ -275,6 +299,10 @@ class SimHandler(BaseHTTPRequestHandler):
         elif self.path == "/stepback":
             with _lock:
                 self._send_json(_simulator.step_back())
+        elif self.path == "/config":
+            body = self._read_body()
+            with _lock:
+                self._send_json(_simulator.configure(body))
         else:
             self._send_json({"error": "Not Found"}, 404)
 

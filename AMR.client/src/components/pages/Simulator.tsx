@@ -30,17 +30,25 @@ interface SimState {
   grid: number[][];
   shelf: Point;
   goal: Point;
+  start: Point;
   phase: string;
   running: boolean;
   task_done: boolean;
   can_step_back: boolean;
 }
 
+type PlacementMode = 'start' | 'goal' | 'shelf' | 'wall' | null;
+
 // ---------------------------------------------------------------------------
 // Canvas 描画
 // ---------------------------------------------------------------------------
-function drawSimulator(ctx: CanvasRenderingContext2D, state: SimState): void {
-  const { grid, shelf, goal, robot } = state;
+function drawSimulator(
+  ctx: CanvasRenderingContext2D,
+  state: SimState,
+  hoverCell?: Point | null,
+  placementMode?: PlacementMode,
+): void {
+  const { grid, shelf, goal, robot, start } = state;
   const W = CELL_SIZE * GRID_SIZE;
 
   ctx.clearRect(0, 0, W, W);
@@ -74,7 +82,15 @@ function drawSimulator(ctx: CanvasRenderingContext2D, state: SimState): void {
     });
     ctx.stroke();
   }
-
+  // ── スタート位置 ──────────────────────────────────────────────────────────
+  const startPad = 6;
+  ctx.fillStyle = '#a5f3fc';
+  ctx.fillRect(start.x * CELL_SIZE + startPad, start.y * CELL_SIZE + startPad, CELL_SIZE - startPad * 2, CELL_SIZE - startPad * 2);
+  ctx.fillStyle = '#0e7490';
+  ctx.font = 'bold 11px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('S', start.x * CELL_SIZE + CELL_SIZE / 2, start.y * CELL_SIZE + CELL_SIZE / 2);
   // ── 棚 ────────────────────────────────────────────────────────────────
   const shelfPad = 6;
   ctx.fillStyle = '#fbbf24';
@@ -113,6 +129,26 @@ function drawSimulator(ctx: CanvasRenderingContext2D, state: SimState): void {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('AMR', rx, ry);
+
+  // ── ホバーハイライト ─────────────────────────────────────────────
+  if (hoverCell && placementMode) {
+    const hoverColors: Record<NonNullable<PlacementMode>, string> = {
+      start: 'rgba(165,243,252,0.5)',
+      goal:  'rgba(52,211,153,0.5)',
+      shelf: 'rgba(251,191,36,0.5)',
+      wall:  grid[hoverCell.y][hoverCell.x] === 1
+               ? 'rgba(156,163,175,0.5)'   // 現在壁 → 削除のプレビュー（明るい灰）
+               : 'rgba(55,65,81,0.6)',      // 現在空白 → 追加のプレビュー（暗い灰）
+    };
+    const borderColors: Record<NonNullable<PlacementMode>, string> = {
+      start: '#0e7490', goal: '#065f46', shelf: '#92400e', wall: '#111827',
+    };
+    ctx.fillStyle = hoverColors[placementMode];
+    ctx.fillRect(hoverCell.x * CELL_SIZE, hoverCell.y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+    ctx.strokeStyle = borderColors[placementMode];
+    ctx.lineWidth = 2;
+    ctx.strokeRect(hoverCell.x * CELL_SIZE + 1, hoverCell.y * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -126,6 +162,8 @@ export const Simulator = () => {
   const [simState, setSimState] = useState<SimState | null>(null);
   const [connected, setConnected] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
+  const [placementMode, setPlacementMode] = useState<PlacementMode>(null);
+  const [hoverCell, setHoverCell] = useState<Point | null>(null);
 
   // ── 状態ポーリング（100ms）──────────────────────────────────────────────
   const fetchState = useCallback(async () => {
@@ -152,8 +190,8 @@ export const Simulator = () => {
   useEffect(() => {
     if (!simState || !canvasRef.current) return;
     const ctx = canvasRef.current.getContext('2d');
-    if (ctx) drawSimulator(ctx, simState);
-  }, [simState]);
+    if (ctx) drawSimulator(ctx, simState, hoverCell, placementMode);
+  }, [simState, hoverCell, placementMode]);
 
   // ── Run の自動停止──────────────────────────────────────────────────────
   const stopRun = useCallback(() => {
@@ -193,6 +231,48 @@ export const Simulator = () => {
     }
   };
 
+  // ── キャンバス操作 ─────────────────────────────────────────────────
+  const getCellFromEvent = (e: React.MouseEvent<HTMLCanvasElement>): Point => {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    const scaleX = (CELL_SIZE * GRID_SIZE) / rect.width;
+    const scaleY = (CELL_SIZE * GRID_SIZE) / rect.height;
+    return {
+      x: Math.min(GRID_SIZE - 1, Math.max(0, Math.floor((e.clientX - rect.left) * scaleX / CELL_SIZE))),
+      y: Math.min(GRID_SIZE - 1, Math.max(0, Math.floor((e.clientY - rect.top) * scaleY / CELL_SIZE))),
+    };
+  };
+
+  const handleCanvasClick = async (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!placementMode) return;
+    const cell = getCellFromEvent(e);
+    const bodyMap: Record<NonNullable<PlacementMode>, object> = {
+      start: { start_x: cell.x, start_y: cell.y },
+      goal:  { goal_x:  cell.x, goal_y:  cell.y },
+      shelf: { shelf_x: cell.x, shelf_y: cell.y },
+      wall:  { wall_x:  cell.x, wall_y:  cell.y },
+    };
+    try {
+      const res = await fetch(`${API_BASE}/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyMap[placementMode]),
+      });
+      if (res.ok) setSimState(await res.json());
+    } catch { /* サーバー未起動 */ }
+    // 壁モードは連続トグルできるようモード維持、その他は自動解除
+    if (placementMode !== 'wall') {
+      setPlacementMode(null);
+      setHoverCell(null);
+    }
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!placementMode) return;
+    setHoverCell(getCellFromEvent(e));
+  };
+
+  const handleCanvasMouseLeave = () => setHoverCell(null);
+
   const handleRun = useCallback(() => {
     if (intervalRef.current) return;
     setIsRunning(true);
@@ -229,8 +309,32 @@ export const Simulator = () => {
 
       <div className="flex gap-6 flex-wrap items-start">
         {/* ── マップキャンバス ───────────────────────────────────────── */}
-        <div className="border rounded-lg overflow-hidden shadow-sm bg-white dark:bg-zinc-900">
-          <canvas ref={canvasRef} width={CELL_SIZE * GRID_SIZE} height={CELL_SIZE * GRID_SIZE} style={{ display: 'block' }} />
+        <div className="flex flex-col gap-2 items-start">
+          {placementMode && (
+            <div className={[
+              'text-xs font-medium px-2 py-1 rounded',
+              placementMode === 'start' ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200' :
+              placementMode === 'goal'  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' :
+              placementMode === 'shelf' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
+                                          'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200',
+            ].join(' ')}>
+              {placementMode === 'start' ? 'スタート位置をクリックして設定' :
+               placementMode === 'goal'  ? 'ゴール位置をクリックして設定' :
+               placementMode === 'shelf' ? '棚位置をクリックして設定' :
+                                           'セルをクリックして壁をトグル（再クリックで連続配置・ボタンで終了）'}
+            </div>
+          )}
+          <div className="border rounded-lg overflow-hidden shadow-sm bg-white dark:bg-zinc-900">
+            <canvas
+              ref={canvasRef}
+              width={CELL_SIZE * GRID_SIZE}
+              height={CELL_SIZE * GRID_SIZE}
+              style={{ display: 'block', cursor: placementMode ? 'crosshair' : 'default' }}
+              onClick={handleCanvasClick}
+              onMouseMove={handleCanvasMouseMove}
+              onMouseLeave={handleCanvasMouseLeave}
+            />
+          </div>
         </div>
 
         {/* ── 右パネル ──────────────────────────────────────────────── */}
@@ -255,6 +359,40 @@ export const Simulator = () => {
                 Stop
               </Button>
             </div>
+          </div>
+
+          {/* 位置設定 */}
+          <div className="border rounded-lg p-4 shadow-sm bg-card">
+            <h2 className="text-base font-semibold mb-3">位置設定</h2>
+            <div className="flex flex-col gap-2">
+              {([
+                { mode: 'start', label: '🚦 スタート位置', ring: 'ring-cyan-400' },
+                { mode: 'goal',  label: '🏁 ゴール位置',   ring: 'ring-emerald-400' },
+                { mode: 'shelf', label: '📦 棚位置',       ring: 'ring-amber-400' },
+                { mode: 'wall',  label: '🧱 壁トグル',       ring: 'ring-zinc-500' },
+              ] as { mode: NonNullable<PlacementMode>; label: string; ring: string }[]).map(({ mode, label, ring }) => (
+                <Button
+                  key={mode}
+                  size="sm"
+                  variant={placementMode === mode ? 'default' : 'outline'}
+                  className={placementMode === mode ? `ring-2 ${ring}` : ''}
+                  onClick={() => setPlacementMode(m => m === mode ? null : mode)}
+                  disabled={isRunning}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {simState && (
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                <dt className="text-muted-foreground">スタート</dt>
+                <dd className="font-mono">({simState.start.x}, {simState.start.y})</dd>
+                <dt className="text-muted-foreground">ゴール</dt>
+                <dd className="font-mono">({simState.goal.x}, {simState.goal.y})</dd>
+                <dt className="text-muted-foreground">棚</dt>
+                <dd className="font-mono">({simState.shelf.x}, {simState.shelf.y})</dd>
+              </dl>
+            )}
           </div>
 
           {/* ステータス */}
@@ -297,6 +435,10 @@ export const Simulator = () => {
                 AMR（ロボット）
               </li>
               <li className="flex items-center gap-2">
+                <span className="w-4 h-4 rounded-sm bg-cyan-200 shrink-0" />
+                スタート
+              </li>
+              <li className="flex items-center gap-2">
                 <span className="w-4 h-4 rounded-sm bg-amber-400 shrink-0" />棚
               </li>
               <li className="flex items-center gap-2">
@@ -304,7 +446,7 @@ export const Simulator = () => {
                 ゴール
               </li>
               <li className="flex items-center gap-2">
-                <span className="w-4 h-4 rounded-sm bg-gray-700 shrink-0" />壁
+                <span className="w-4 h-4 rounded-sm bg-gray-700 shrink-0" />壁（クリックでトグル）
               </li>
               <li className="flex items-center gap-2">
                 <span className="w-4 h-1 rounded-full bg-indigo-400 opacity-70 shrink-0" />
