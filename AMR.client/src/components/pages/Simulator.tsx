@@ -1,4 +1,6 @@
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // ---------------------------------------------------------------------------
@@ -42,12 +44,7 @@ type PlacementMode = 'start' | 'goal' | 'shelf' | 'wall' | null;
 // ---------------------------------------------------------------------------
 // Canvas 描画
 // ---------------------------------------------------------------------------
-function drawSimulator(
-  ctx: CanvasRenderingContext2D,
-  state: SimState,
-  hoverCell?: Point | null,
-  placementMode?: PlacementMode,
-): void {
+function drawSimulator(ctx: CanvasRenderingContext2D, state: SimState, hoverCell?: Point | null, placementMode?: PlacementMode): void {
   const { grid, shelf, goal, robot, start } = state;
   const W = CELL_SIZE * GRID_SIZE;
 
@@ -134,14 +131,18 @@ function drawSimulator(
   if (hoverCell && placementMode) {
     const hoverColors: Record<NonNullable<PlacementMode>, string> = {
       start: 'rgba(165,243,252,0.5)',
-      goal:  'rgba(52,211,153,0.5)',
+      goal: 'rgba(52,211,153,0.5)',
       shelf: 'rgba(251,191,36,0.5)',
-      wall:  grid[hoverCell.y][hoverCell.x] === 1
-               ? 'rgba(156,163,175,0.5)'   // 現在壁 → 削除のプレビュー（明るい灰）
-               : 'rgba(55,65,81,0.6)',      // 現在空白 → 追加のプレビュー（暗い灰）
+      wall:
+        grid[hoverCell.y][hoverCell.x] === 1
+          ? 'rgba(156,163,175,0.5)' // 現在壁 → 削除のプレビュー（明るい灰）
+          : 'rgba(55,65,81,0.6)', // 現在空白 → 追加のプレビュー（暗い灰）
     };
     const borderColors: Record<NonNullable<PlacementMode>, string> = {
-      start: '#0e7490', goal: '#065f46', shelf: '#92400e', wall: '#111827',
+      start: '#0e7490',
+      goal: '#065f46',
+      shelf: '#92400e',
+      wall: '#111827',
     };
     ctx.fillStyle = hoverColors[placementMode];
     ctx.fillRect(hoverCell.x * CELL_SIZE, hoverCell.y * CELL_SIZE, CELL_SIZE, CELL_SIZE);
@@ -237,8 +238,8 @@ export const Simulator = () => {
     const scaleX = (CELL_SIZE * GRID_SIZE) / rect.width;
     const scaleY = (CELL_SIZE * GRID_SIZE) / rect.height;
     return {
-      x: Math.min(GRID_SIZE - 1, Math.max(0, Math.floor((e.clientX - rect.left) * scaleX / CELL_SIZE))),
-      y: Math.min(GRID_SIZE - 1, Math.max(0, Math.floor((e.clientY - rect.top) * scaleY / CELL_SIZE))),
+      x: Math.min(GRID_SIZE - 1, Math.max(0, Math.floor(((e.clientX - rect.left) * scaleX) / CELL_SIZE))),
+      y: Math.min(GRID_SIZE - 1, Math.max(0, Math.floor(((e.clientY - rect.top) * scaleY) / CELL_SIZE))),
     };
   };
 
@@ -247,9 +248,9 @@ export const Simulator = () => {
     const cell = getCellFromEvent(e);
     const bodyMap: Record<NonNullable<PlacementMode>, object> = {
       start: { start_x: cell.x, start_y: cell.y },
-      goal:  { goal_x:  cell.x, goal_y:  cell.y },
+      goal: { goal_x: cell.x, goal_y: cell.y },
       shelf: { shelf_x: cell.x, shelf_y: cell.y },
-      wall:  { wall_x:  cell.x, wall_y:  cell.y },
+      wall: { wall_x: cell.x, wall_y: cell.y },
     };
     try {
       const res = await fetch(`${API_BASE}/config`, {
@@ -258,7 +259,9 @@ export const Simulator = () => {
         body: JSON.stringify(bodyMap[placementMode]),
       });
       if (res.ok) setSimState(await res.json());
-    } catch { /* サーバー未起動 */ }
+    } catch {
+      /* サーバー未起動 */
+    }
     // 壁モードは連続トグルできるようモード維持、その他は自動解除
     if (placementMode !== 'wall') {
       setPlacementMode(null);
@@ -311,17 +314,25 @@ export const Simulator = () => {
         {/* ── マップキャンバス ───────────────────────────────────────── */}
         <div className="flex flex-col gap-2 items-start">
           {placementMode && (
-            <div className={[
-              'text-xs font-medium px-2 py-1 rounded',
-              placementMode === 'start' ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200' :
-              placementMode === 'goal'  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200' :
-              placementMode === 'shelf' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200' :
-                                          'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200',
-            ].join(' ')}>
-              {placementMode === 'start' ? 'スタート位置をクリックして設定' :
-               placementMode === 'goal'  ? 'ゴール位置をクリックして設定' :
-               placementMode === 'shelf' ? '棚位置をクリックして設定' :
-                                           'セルをクリックして壁をトグル（再クリックで連続配置・ボタンで終了）'}
+            <div
+              className={[
+                'text-xs font-medium px-2 py-1 rounded',
+                placementMode === 'start'
+                  ? 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900 dark:text-cyan-200'
+                  : placementMode === 'goal'
+                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200'
+                    : placementMode === 'shelf'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200'
+                      : 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200',
+              ].join(' ')}
+            >
+              {placementMode === 'start'
+                ? 'スタート位置をクリックして設定'
+                : placementMode === 'goal'
+                  ? 'ゴール位置をクリックして設定'
+                  : placementMode === 'shelf'
+                    ? '棚位置をクリックして設定'
+                    : 'セルをクリックして壁をトグル（再クリックで連続配置・ボタンで終了）'}
             </div>
           )}
           <div className="border rounded-lg overflow-hidden shadow-sm bg-white dark:bg-zinc-900">
@@ -364,33 +375,53 @@ export const Simulator = () => {
           {/* 位置設定 */}
           <div className="border rounded-lg p-4 shadow-sm bg-card">
             <h2 className="text-base font-semibold mb-3">位置設定</h2>
-            <div className="flex flex-col gap-2">
-              {([
-                { mode: 'start', label: '🚦 スタート位置', ring: 'ring-cyan-400' },
-                { mode: 'goal',  label: '🏁 ゴール位置',   ring: 'ring-emerald-400' },
-                { mode: 'shelf', label: '📦 棚位置',       ring: 'ring-amber-400' },
-                { mode: 'wall',  label: '🧱 壁トグル',       ring: 'ring-zinc-500' },
-              ] as { mode: NonNullable<PlacementMode>; label: string; ring: string }[]).map(({ mode, label, ring }) => (
-                <Button
-                  key={mode}
-                  size="sm"
-                  variant={placementMode === mode ? 'default' : 'outline'}
-                  className={placementMode === mode ? `ring-2 ${ring}` : ''}
-                  onClick={() => setPlacementMode(m => m === mode ? null : mode)}
-                  disabled={isRunning}
-                >
-                  {label}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant={placementMode ? 'default' : 'outline'} className="w-full justify-between" disabled={isRunning}>
+                  <span>
+                    {placementMode === 'start'
+                      ? '🚦 スタート位置'
+                      : placementMode === 'goal'
+                        ? '🏁 ゴール位置'
+                        : placementMode === 'shelf'
+                          ? '📦 棚位置'
+                          : placementMode === 'wall'
+                            ? '🧱 壁トグル'
+                            : '配置モードを選択'}
+                  </span>
+                  <ChevronDown className="ml-2 size-4 shrink-0" />
                 </Button>
-              ))}
-            </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48">
+                {(
+                  [
+                    { mode: 'start', label: '🚦 スタート位置' },
+                    { mode: 'goal', label: '🏁 ゴール位置' },
+                    { mode: 'shelf', label: '📦 棚位置' },
+                    { mode: 'wall', label: '🧱 壁トグル' },
+                  ] as { mode: NonNullable<PlacementMode>; label: string }[]
+                ).map(({ mode, label }) => (
+                  <DropdownMenuItem key={mode} onSelect={() => setPlacementMode((m) => (m === mode ? null : mode))} className={placementMode === mode ? 'font-semibold bg-accent' : ''}>
+                    {label}
+                    {placementMode === mode && <span className="ml-auto text-xs opacity-60">選択中</span>}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             {simState && (
               <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
                 <dt className="text-muted-foreground">スタート</dt>
-                <dd className="font-mono">({simState.start.x}, {simState.start.y})</dd>
+                <dd className="font-mono">
+                  ({simState.start.x}, {simState.start.y})
+                </dd>
                 <dt className="text-muted-foreground">ゴール</dt>
-                <dd className="font-mono">({simState.goal.x}, {simState.goal.y})</dd>
+                <dd className="font-mono">
+                  ({simState.goal.x}, {simState.goal.y})
+                </dd>
                 <dt className="text-muted-foreground">棚</dt>
-                <dd className="font-mono">({simState.shelf.x}, {simState.shelf.y})</dd>
+                <dd className="font-mono">
+                  ({simState.shelf.x}, {simState.shelf.y})
+                </dd>
               </dl>
             )}
           </div>
@@ -446,7 +477,8 @@ export const Simulator = () => {
                 ゴール
               </li>
               <li className="flex items-center gap-2">
-                <span className="w-4 h-4 rounded-sm bg-gray-700 shrink-0" />壁（クリックでトグル）
+                <span className="w-4 h-4 rounded-sm bg-gray-700 shrink-0" />
+                壁（クリックでトグル）
               </li>
               <li className="flex items-center gap-2">
                 <span className="w-4 h-1 rounded-full bg-indigo-400 opacity-70 shrink-0" />
